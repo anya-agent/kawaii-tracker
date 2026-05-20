@@ -1,8 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import styled from '@emotion/styled'
-import { Trash2, Tag as TagIcon, Plus } from 'lucide-react'
-import { TrackerAPI } from '../../shared/api'
-import type { TrackerTag } from '../../shared/api/schema'
+import { Trash2, Tag, Plus } from 'lucide-react'
+import { useTagManager } from '../../hooks'
 
 const Container = styled.div`
     display: flex;
@@ -112,7 +111,7 @@ const DeleteBtn = styled.button`
 `
 
 export function TagManager() {
-    const [tags, setTags] = useState<TrackerTag[]>([])
+    const { tags, createTag, deleteTag } = useTagManager()
 
     const [habitForm, setHabitForm] = useState<{ tag: string; description: string; type: string; target: string }>({
         tag: '',
@@ -120,14 +119,6 @@ export function TagManager() {
         type: 'daily',
         target: '1'
     })
-
-    const loadTags = () => {
-        TrackerAPI.getTags().then(setTags).catch(console.error)
-    }
-
-    useEffect(() => {
-        loadTags()
-    }, [])
 
     const handleAddTag = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -140,7 +131,7 @@ export function TagManager() {
         }
 
         try {
-            await TrackerAPI.createTag({
+            await createTag({
                 tag: habitForm.tag,
                 description: habitForm.description,
                 option: {
@@ -148,7 +139,6 @@ export function TagManager() {
                     repeat: { target: parseInt(habitForm.target, 10) || 1 }
                 }
             })
-            loadTags()
             setHabitForm({ tag: '', description: '', type: 'daily', target: '1' })
         } catch (e) {
             console.error(e)
@@ -159,8 +149,7 @@ export function TagManager() {
     const handleDelete = async (name: string) => {
         if (!confirm(`Are you sure you want to delete tag '${name}'?`)) return
         try {
-            await TrackerAPI.deleteTag(name)
-            loadTags()
+            await deleteTag(name)
         } catch (e) {
             console.error(e)
             alert('Failed to delete tag')
@@ -222,7 +211,13 @@ export function TagManager() {
                         </tr>
                     )}
                     {tags.map(t => {
-                        const opts = JSON.parse(t.options || '{}')
+                        // options is a JSON string from API, option is the parsed object (may be undefined)
+                        let opts: Record<string, any> = {}
+                        try {
+                            opts = JSON.parse(t.options || '{}')
+                        } catch {
+                            opts = (t as any).option || {}
+                        }
                         const type = opts.recurring?.type || 'one-off'
                         const target = opts.repeat?.target || 1
 
@@ -230,7 +225,7 @@ export function TagManager() {
                             <tr key={t.id}>
                                 <td>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
-                                        <TagIcon size={16} color="#ff8fb3" />
+                                        <Tag size={16} color="#ff8fb3" />
                                         {t.tag}
                                     </div>
                                 </td>

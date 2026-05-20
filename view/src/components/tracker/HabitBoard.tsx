@@ -1,8 +1,7 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState } from 'react'
 import styled from '@emotion/styled'
 import { Trophy, Flame, Calendar, Activity, Check, Repeat, Plus } from 'lucide-react'
-import { TrackerAPI } from '../../shared/api'
-import type { DashboardStat } from '../../shared/api/schema'
+import { useHabitBoard } from '../../hooks'
 import { Modal } from '../shared/Modal'
 import { FormGroup, ButtonGroup, Button } from '../shared/Form'
 
@@ -28,7 +27,7 @@ const CardGrid = styled.div`
     gap: ${({ theme }) => theme.spacing(3)};
 `
 
-const HabitCard = styled.div<{ done: boolean }>`
+const HabitRow = styled.div<{ done: boolean }>`
     background: ${({ theme, done }) => (done ? theme.colors.success + '20' : theme.colors.surface)};
     border-radius: ${({ theme }) => theme.borderRadius.large};
     padding: ${({ theme }) => theme.spacing(3)};
@@ -198,26 +197,12 @@ const EmptyMessage = styled.p`
     color: ${({ theme }) => theme.colors.textMuted};
 `
 
-export function TrackerStatistic() {
-    const [stats, setStats] = useState<DashboardStat[]>([])
+export function HabitBoard() {
+    const { stats, checkIn, dailyTags, weeklyTags, otherTags, totalStreak, totalCheckins, completedToday } = useHabitBoard()
     const [modalOpen, setModalOpen] = useState(false)
     const [selectedTag, setSelectedTag] = useState<string>('')
     const [details, setDetails] = useState('')
     const [mood, setMood] = useState('')
-
-    const loadData = useCallback(async () => {
-        try {
-            const data = await TrackerAPI.getDashboard()
-            setStats(data)
-        } catch (e) {
-            console.error(e)
-        }
-    }, [])
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        void loadData()
-    }, [loadData])
 
     const openCheckInModal = (tag: string) => {
         setSelectedTag(tag)
@@ -229,27 +214,14 @@ export function TrackerStatistic() {
     const handleConfirmCheckIn = async () => {
         if (!selectedTag) return
         try {
-            await TrackerAPI.checkIn({
-                tag: selectedTag,
-                details: details.trim() || undefined,
-                mood: mood.trim() || undefined
-            })
+            await checkIn(selectedTag, details, mood)
             setModalOpen(false)
             setSelectedTag('')
-            await loadData()
         } catch (e) {
             console.error(e)
             alert('Failed to check in.')
         }
     }
-
-    const dailyTags = stats.filter(t => t.type === 'daily')
-    const weeklyTags = stats.filter(t => t.type === 'weekly')
-    const otherTags = stats.filter(t => t.type !== 'daily' && t.type !== 'weekly')
-
-    const totalStreak = stats.reduce((sum, s) => sum + s.daily_streak, 0)
-    const totalCheckins = stats.reduce((sum, s) => sum + s.total_days, 0)
-    const completedToday = stats.filter(s => s.period_done).length
 
     return (
         <Container>
@@ -283,7 +255,7 @@ export function TrackerStatistic() {
                 <CardGrid>
                     {dailyTags.length === 0 && <EmptyMessage>No daily habits found.</EmptyMessage>}
                     {dailyTags.map(stat => (
-                        <HabitCard key={stat.tag} done={stat.period_done}>
+                        <HabitRow key={stat.tag} done={stat.period_done}>
                             <CheckButton
                                 done={stat.period_done}
                                 onClick={() => !stat.period_done && openCheckInModal(stat.tag)}
@@ -310,7 +282,7 @@ export function TrackerStatistic() {
                                     <Calendar size={14} /> <strong>{stat.total_days}</strong> total
                                 </StatItem>
                             </StatsRow>
-                        </HabitCard>
+                        </HabitRow>
                     ))}
                 </CardGrid>
             </section>
@@ -328,7 +300,7 @@ export function TrackerStatistic() {
                         const completed = stat.period_completed || 0
                         const pct = Math.round((completed / target) * 100)
                         return (
-                            <HabitCard key={stat.tag} done={stat.period_done}>
+                            <HabitRow key={stat.tag} done={stat.period_done}>
                                 <CheckButton
                                     done={stat.period_done}
                                     onClick={() => !stat.period_done && openCheckInModal(stat.tag)}
@@ -364,7 +336,7 @@ export function TrackerStatistic() {
                                         <strong>{stat.longest_daily_streak}</strong> best
                                     </StatItem>
                                 </StatsRow>
-                            </HabitCard>
+                            </HabitRow>
                         )
                     })}
                 </CardGrid>
@@ -383,7 +355,7 @@ export function TrackerStatistic() {
                             const completed = stat.period_completed || 0
                             const pct = Math.round((completed / target) * 100)
                             return (
-                                <HabitCard key={stat.tag} done={stat.period_done}>
+                                <HabitRow key={stat.tag} done={stat.period_done}>
                                     <CheckButton
                                         done={stat.period_done}
                                         onClick={() => !stat.period_done && openCheckInModal(stat.tag)}
@@ -413,7 +385,7 @@ export function TrackerStatistic() {
                                             <Calendar size={14} /> <strong>{stat.total_days}</strong> check-ins
                                         </StatItem>
                                     </StatsRow>
-                                </HabitCard>
+                                </HabitRow>
                             )
                         })}
                     </CardGrid>

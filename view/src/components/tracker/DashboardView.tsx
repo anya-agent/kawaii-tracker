@@ -1,9 +1,7 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useMemo } from 'react'
 import styled from '@emotion/styled'
 import { Tag, Calendar, CheckCircle2, Clock, Target, Award, BarChart2 } from 'lucide-react'
-import { TrackerAPI, KanbanAPI } from '../../shared/api'
-import { CountdownBadge } from '../shared/CountdownBadge'
-import type { DashboardStat, TodoItem, TrackerEvent } from '../../shared/api/schema'
+import { useDashboard } from '../../hooks'
 import {
     AreaChart,
     Area,
@@ -291,58 +289,19 @@ const getPastDateString = (daysAgo: number) => {
     return d.toISOString().split('T')[0]
 }
 
-export function OverviewBoard({
+export function DashboardView({
     navigate
 }: {
     navigate: (
-        tab: 'overview' | 'tracker-statistic' | 'tracker-events' | 'tracker-tags' | 'todo-board' | 'todo-history'
+        tab: 'overview' | 'habit-board' | 'tracker-events' | 'tracker-tags' | 'todo-board' | 'todo-history'
     ) => void
 }) {
     const theme = useTheme()
-    const [stats, setStats] = useState<DashboardStat[]>([])
-    const [pendingTodos, setPendingTodos] = useState<(TodoItem & { group_name?: string })[]>([])
-    const [allItems, setAllItems] = useState<(TodoItem & { group_name?: string })[]>([])
-    const [events, setEvents] = useState<TrackerEvent[]>([])
-
-    const loadData = useCallback(async () => {
-        try {
-            const data = await TrackerAPI.getDashboard()
-            setStats(data)
-
-            const eventsData = await TrackerAPI.getEvents('30d')
-            setEvents(eventsData)
-
-            const groups = await KanbanAPI.getGroups()
-            const flattedItems = groups.map(g => g.items.map(item => ({ ...item, group_name: g.group.name }))).flat()
-            setAllItems(flattedItems)
-
-            const pending = flattedItems
-                .filter(i => i.status !== 'done')
-                .sort((a, b) => {
-                    const pMap: Record<string, number> = { high: 3, medium: 2, low: 1 }
-                    const pDiff = (pMap[b.priority] || 0) - (pMap[a.priority] || 0)
-                    if (pDiff !== 0) return pDiff
-                    if (a.due_date && b.due_date) return new Date(a.due_date).getTime() - new Date(b.due_date).getTime()
-                    if (a.due_date) return -1
-                    if (b.due_date) return 1
-                    return 0
-                })
-                .slice(0, 5)
-            setPendingTodos(pending)
-        } catch (e) {
-            console.error(e)
-        }
-    }, [])
-
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        void loadData()
-    }, [loadData])
+    const { stats, events, pendingTodos, allItems, totalStreak, totalCheckins, completedToday, completionRate } = useDashboard()
 
     // --- Chart Data Calculations ---
 
     // 1. Task Completion Pie Data
-    // Logic: Archived & Deleted = not counted in statistics at all. Only active items counted.
     const pieData = useMemo(() => {
         // Only count active items (non-deleted, non-archived)
         const activeItems = allItems
@@ -391,10 +350,7 @@ export function OverviewBoard({
     }, [events, allItems])
 
     // Summary stats
-    const totalStreak = stats.reduce((sum, s) => sum + s.daily_streak, 0)
-    const totalCheckins = stats.reduce((sum, s) => sum + s.total_days, 0)
-    const completedToday = stats.filter(s => s.period_done).length
-    const completionRate = stats.length > 0 ? Math.round((completedToday / stats.length) * 100) : 0
+
 
     return (
         <Container>
@@ -582,8 +538,8 @@ export function OverviewBoard({
                             {pendingTodos.slice(0, 3).map((todo, idx) => {
                                 const CardComponent = idx === 2 ? FadeOutCard : TodoCard
                                 return (
-                                    <CardComponent key={todo.id} priority={todo.priority} index={idx}>
-                                        <TodoIconWrapper priority={todo.priority}>
+                                    <CardComponent key={todo.id} priority={todo.priority || 'low'} index={idx}>
+                                        <TodoIconWrapper priority={todo.priority || 'low'}>
                                             <CheckCircle2 size={24} />
                                         </TodoIconWrapper>
                                         <TodoContent>

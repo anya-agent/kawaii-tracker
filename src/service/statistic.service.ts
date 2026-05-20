@@ -23,7 +23,7 @@ export class StatisticService {
             const recurringType = tagOpts.recurring?.type || null
 
             let sql =
-                'SELECT * FROM tracker_events WHERE tag_id = ? AND completed_at IS NOT NULL AND deleted_at IS NULL AND parent_id IS NULL'
+                'SELECT * FROM tracker_events WHERE tag_id = ? AND completed_at IS NOT NULL AND deleted_at IS NULL'
             const params: any[] = [tag.id]
 
             if (since) {

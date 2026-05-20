@@ -14,8 +14,8 @@ import { KanbanBoard } from './components/kanban/KanbanBoard'
 import { EventHistory } from './components/tracker/EventHistory'
 import { TagManager } from './components/tracker/TagManager'
 import { TodoHistory } from './components/kanban/TodoHistory'
-import { OverviewBoard } from './components/tracker/OverviewBoard'
-import { TrackerStatistic } from './components/tracker/TrackerStatistic'
+import { DashboardView } from './components/tracker/DashboardView'
+import { HabitBoard } from './components/tracker/HabitBoard'
 
 interface AppProps {
     isDark: boolean
@@ -339,18 +339,18 @@ const LoadingBar = styled.div<{ loading: boolean }>`
 
 const tabTitles: Record<string, string> = {
     overview: 'Overview',
-    'tracker-statistic': 'Tracker Kanban',
+    'habit-board': 'Habit Board',
     'tracker-events': 'Events',
     'tracker-tags': 'Tags',
     'todo-board': 'To-Do Board',
     'todo-history': 'To-Do History'
 }
 
-const tabOrder = ['overview', 'tracker-statistic', 'tracker-events', 'tracker-tags', 'todo-board', 'todo-history']
+const tabOrder = ['overview', 'habit-board', 'tracker-events', 'tracker-tags', 'todo-board', 'todo-history']
 
 function App({ isDark, setIsDark }: AppProps) {
     const [activeTab, setActiveTab] = useState<
-        'overview' | 'tracker-statistic' | 'tracker-events' | 'tracker-tags' | 'todo-board' | 'todo-history'
+        'overview' | 'habit-board' | 'tracker-events' | 'tracker-tags' | 'todo-board' | 'todo-history'
     >('overview')
     const [sidebarOpen, setSidebarOpen] = useState(false)
     const [prevTab, setPrevTab] = useState<typeof activeTab>('overview')
@@ -402,9 +402,9 @@ function App({ isDark, setIsDark }: AppProps) {
     const renderContent = () => {
         switch (activeTab) {
             case 'overview':
-                return <OverviewBoard navigate={navigate} />
-            case 'tracker-statistic':
-                return <TrackerStatistic />
+                return <DashboardView navigate={navigate} />
+            case 'habit-board':
+                return <HabitBoard />
             case 'tracker-events':
                 return <EventHistory />
             case 'tracker-tags':
@@ -449,12 +449,12 @@ function App({ isDark, setIsDark }: AppProps) {
                         <h4>Habit Tracker</h4>
                         <NavMenu>
                             <NavItem
-                                active={activeTab === 'tracker-statistic'}
-                                onClick={() => navigate('tracker-statistic')}
+                                active={activeTab === 'habit-board'}
+                                onClick={() => navigate('habit-board')}
                             >
-                                <NavItemIndicator active={activeTab === 'tracker-statistic'} />
+                                <NavItemIndicator active={activeTab === 'habit-board'} />
                                 <KanbanSquare size={20} />
-                                <span>Tracker Kanban</span>
+                                <span>Habit Board</span>
                             </NavItem>
                             <NavItem active={activeTab === 'tracker-events'} onClick={() => navigate('tracker-events')}>
                                 <NavItemIndicator active={activeTab === 'tracker-events'} />

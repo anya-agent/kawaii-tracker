@@ -1,127 +1,210 @@
 import type {
-    GroupWithItems,
-    CreateTodoItemDTO,
-    UpdateTodoItemDTO,
-    CreateTodoGroupDTO,
-    UpdateTodoGroupDTO,
-    TodoItem,
-    TodoGroup,
-    DashboardStat,
-    CreateTagDTO,
-    CreateEventDTO,
+    TrackerTag,
     TrackerEvent,
-    TrackerTag
+    DashboardStat,
+    TodoGroup,
+    TodoItem,
+    GroupWithItems,
+    LoginRequest,
+    LoginResponse
 } from './schema'
 
-const API_BASE = '/api'
+const BASE = ''
 
-async function fetchJSON<T>(url: string, options?: RequestInit): Promise<T> {
-    const res = await fetch(url, options)
-    const json = await res.json()
-    if (!json.ok) {
-        throw new Error(json.error || 'API Request Failed')
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+    const hasBody = options?.body != null
+    const headers: Record<string, string> = {}
+    if (hasBody) {
+        headers['Content-Type'] = 'application/json'
     }
-    return json.data as T
+    const res = await fetch(`${BASE}${path}`, {
+        headers: {
+            ...headers,
+            ...options?.headers
+        },
+        ...options
+    })
+    if (!res.ok) {
+        const body = await res.text().catch(() => '')
+        throw new Error(`API Error ${res.status}: ${body || res.statusText}`)
+    }
+    const json = await res.json()
+    // Unwrap { ok: true, data: ... } envelope
+    if (json && typeof json === 'object' && 'ok' in json && 'data' in json) {
+        return json.data as T
+    }
+    return json as T
 }
 
-export const KanbanAPI = {
-    getGroups: () => fetchJSON<GroupWithItems[]>(`${API_BASE}/groups`),
-
-    createGroup: (data: CreateTodoGroupDTO) =>
-        fetchJSON<TodoGroup>(`${API_BASE}/groups`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data)
-        }),
-
-    updateGroup: (id: number, data: UpdateTodoGroupDTO) =>
-        fetchJSON<TodoGroup>(`${API_BASE}/groups/${id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data)
-        }),
-
-    deleteGroup: (id: number) =>
-        fetchJSON<void>(`${API_BASE}/groups/${id}`, {
-            method: 'DELETE'
-        }),
-
-    createTodo: (data: CreateTodoItemDTO) =>
-        fetchJSON<TodoItem>(`${API_BASE}/todos`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data)
-        }),
-
-    updateTodo: (id: number, data: UpdateTodoItemDTO) =>
-        fetchJSON<TodoItem>(`${API_BASE}/todos/${id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data)
-        }),
-
-    deleteTodo: (id: number) =>
-        fetchJSON<void>(`${API_BASE}/todos/${id}`, {
-            method: 'DELETE'
-        }),
-
-    archiveTodo: (id: number) =>
-        fetchJSON<void>(`${API_BASE}/todos/${id}/archive`, {
-            method: 'POST'
-        }),
-
-    unarchiveTodo: (id: number) =>
-        fetchJSON<void>(`${API_BASE}/todos/${id}/unarchive`, {
-            method: 'POST'
-        }),
-
-    archiveGroup: (id: number) =>
-        fetchJSON<void>(`${API_BASE}/groups/${id}/archive`, {
-            method: 'POST'
-        }),
-
-    unarchiveGroup: (id: number) =>
-        fetchJSON<void>(`${API_BASE}/groups/${id}/unarchive`, {
-            method: 'POST'
-        }),
-
-    getTodoHistory: () => fetchJSON<{ todo: TodoItem; groupName: string }[]>(`${API_BASE}/todos/history`)
+// Re-export types for convenience
+export type {
+    TrackerTag,
+    TrackerEvent,
+    DashboardStat,
+    TodoGroup,
+    TodoItem,
+    GroupWithItems,
+    LoginRequest,
+    LoginResponse
 }
+
+// ==================== Tracker API ====================
 
 export const TrackerAPI = {
-    getDashboard: () => fetchJSON<DashboardStat[]>(`${API_BASE}/dashboard`),
+    // Tags
+    getTags(): Promise<TrackerTag[]> {
+        return request('/api/tags')
+    },
 
-    getEvents: (range?: string) =>
-        fetchJSON<TrackerEvent[]>(`${API_BASE}/events${range && range !== 'all' ? `?range=${range}` : ''}`),
-
-    getTags: () => fetchJSON<TrackerTag[]>(`${API_BASE}/tags`),
-
-    deleteTag: (name: string) => fetchJSON<void>(`${API_BASE}/tags/${name}`, { method: 'DELETE' }),
-
-    createTag: (data: CreateTagDTO) =>
-        fetchJSON<void>(`${API_BASE}/tags`, {
+    createTag(data: {
+        tag: string
+        description?: string
+        option?: {
+            recurring?: { type?: 'daily' | 'weekly' | 'monthly' | null }
+            repeat?: { target?: number }
+        }
+    }): Promise<TrackerTag> {
+        return request('/api/tags', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(data)
-        }),
+        })
+    },
 
-    checkIn: (data: CreateEventDTO) =>
-        fetchJSON<void>(`${API_BASE}/events`, {
+    deleteTag(name: string): Promise<void> {
+        return request(`/api/tags/${encodeURIComponent(name)}`, {
+            method: 'DELETE'
+        })
+    },
+
+    // Events
+    getEvents(range?: string): Promise<TrackerEvent[]> {
+        const params = range ? `?range=${encodeURIComponent(range)}` : ''
+        return request(`/api/events${params}`)
+    },
+
+    checkIn(data: { tag: string; details?: string; mood?: string }): Promise<TrackerEvent> {
+        return request('/api/events', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(data)
-        }),
+        })
+    },
 
-    deleteEvent: (id: number) => fetchJSON<void>(`${API_BASE}/events/${id}`, { method: 'DELETE' }),
+    deleteEvent(id: number): Promise<void> {
+        return request(`/api/events/${id}`, {
+            method: 'DELETE'
+        })
+    },
 
-    getStatistics: (tag?: string) =>
-        fetchJSON<StatisticItem[]>(`${API_BASE}/statistics${tag ? `?tag=${encodeURIComponent(tag)}` : ''}`)
+    // Dashboard
+    getDashboard(): Promise<DashboardStat[]> {
+        return request('/api/dashboard')
+    },
+
+    // Statistics
+    getStatistics(query?: { tag?: string; since?: string }): Promise<DashboardStat[]> {
+        const params = new URLSearchParams()
+        if (query?.tag) params.set('tag', query.tag)
+        if (query?.since) params.set('since', query.since)
+        const qs = params.toString()
+        return request(`/api/statistics${qs ? `?${qs}` : ''}`)
+    }
 }
 
-export interface StatisticItem {
-    tag: string
-    current_streak: number
-    longest_streak: number
-    total_checkin_days: number
-    first_checkin_at: string | null
+// ==================== Kanban API ====================
+
+export const KanbanAPI = {
+    // Groups
+    getGroups(): Promise<GroupWithItems[]> {
+        return request('/api/groups')
+    },
+
+    createGroup(data: { name: string; description?: string; order_index?: number }): Promise<GroupWithItems> {
+        return request('/api/groups', {
+            method: 'POST',
+            body: JSON.stringify(data)
+        })
+    },
+
+    updateGroup(id: number, data: Partial<Pick<TodoGroup, 'name' | 'description' | 'order_index'>>): Promise<TodoGroup> {
+        return request(`/api/groups/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify(data)
+        })
+    },
+
+    deleteGroup(id: number): Promise<void> {
+        return request(`/api/groups/${id}`, {
+            method: 'DELETE'
+        })
+    },
+
+    archiveGroup(id: number): Promise<void> {
+        return request(`/api/groups/${id}/archive`, { method: 'POST' })
+    },
+
+    unarchiveGroup(id: number): Promise<void> {
+        return request(`/api/groups/${id}/unarchive`, { method: 'POST' })
+    },
+
+    // Todos
+    createTodo(data: {
+        todo_group_id: number
+        parent_id?: number
+        title: string
+        description?: string
+        due_date?: string
+        priority?: 'low' | 'medium' | 'high'
+        status?: 'pending' | 'doing' | 'done'
+        order_index?: number
+    }): Promise<TodoItem> {
+        return request('/api/todos', {
+            method: 'POST',
+            body: JSON.stringify(data)
+        })
+    },
+
+    updateTodo(id: number, data: Partial<Pick<TodoItem, 'title' | 'description' | 'due_date' | 'priority' | 'status' | 'order_index' | 'parent_id' | 'todo_group_id'>>): Promise<TodoItem> {
+        return request(`/api/todos/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify(data)
+        })
+    },
+
+    deleteTodo(id: number): Promise<void> {
+        return request(`/api/todos/${id}`, {
+            method: 'DELETE'
+        })
+    },
+
+    archiveTodo(id: number): Promise<void> {
+        return request(`/api/todos/${id}/archive`, { method: 'POST' })
+    },
+
+    unarchiveTodo(id: number): Promise<void> {
+        return request(`/api/todos/${id}/unarchive`, { method: 'POST' })
+    },
+
+    // History
+    getTodoHistory(): Promise<TodoItem[]> {
+        return request('/api/todos/history')
+    }
+}
+
+// ==================== Auth API ====================
+
+export const AuthAPI = {
+    login(data: LoginRequest): Promise<LoginResponse> {
+        return request('/api/login', {
+            method: 'POST',
+            body: JSON.stringify(data)
+        })
+    },
+
+    logout(): Promise<void> {
+        return request('/api/logout', { method: 'POST' })
+    },
+
+    check(): Promise<{ authenticated: boolean }> {
+        return request('/api/check')
+    }
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import styled from '@emotion/styled'
 import {
     Calendar,
@@ -11,7 +11,7 @@ import {
     Circle,
     ChevronLeft
 } from 'lucide-react'
-import { TrackerAPI } from '../../shared/api'
+import { useEventHistory } from '../../hooks'
 import type { TrackerEvent, DashboardStat } from '../../shared/api/schema'
 import { Modal } from '../shared/Modal'
 import { FormGroup, ButtonGroup, Button } from '../shared/Form'
@@ -438,36 +438,13 @@ interface GroupedEvent {
 }
 
 export function EventHistory() {
-    const [events, setEvents] = useState<TrackerEvent[]>([])
-    const [dashboard, setDashboard] = useState<DashboardStat[]>([])
-    const [range, setRange] = useState('today')
-    const [tags, setTags] = useState<{ tag: string }[]>([])
-    const [selectedTag, setSelectedTag] = useState<string>('all')
+    const { events, dashboard, allTags, range, setRange, selectedTag, setSelectedTag, deleteEvent, addEvent } = useEventHistory()
     const [addTag, setAddTag] = useState('')
     const [addDetails, setAddDetails] = useState('')
     const [addMood, setAddMood] = useState('')
     const [expandedMain, setExpandedMain] = useState<Set<number>>(new Set())
     const [mobileModalOpen, setMobileModalOpen] = useState(false)
     const [currentPage, setCurrentPage] = useState(1)
-
-    const loadData = () => {
-        Promise.all([TrackerAPI.getEvents(range), TrackerAPI.getDashboard(), TrackerAPI.getTags()])
-            .then(([evts, dash, tgs]) => {
-                setDashboard(dash)
-                setTags(tgs)
-                let filtered = evts
-                if (selectedTag !== 'all') {
-                    filtered = evts.filter(e => e.tag_name === selectedTag)
-                }
-                setEvents(filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()))
-            })
-            .catch(console.error)
-    }
-
-    useEffect(() => {
-        loadData()
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [range, selectedTag])
 
     // Reset page when range or selectedTag changes
     const handleRangeChange = (newRange: string) => {
@@ -574,16 +551,11 @@ export function EventHistory() {
     const handleAdd = async () => {
         if (!addTag.trim()) return
         try {
-            await TrackerAPI.checkIn({
-                tag: addTag.trim(),
-                details: addDetails.trim() || undefined,
-                mood: addMood.trim() || undefined
-            })
+            await addEvent(addTag.trim(), addDetails, addMood)
             setAddTag('')
             setAddDetails('')
             setAddMood('')
             setMobileModalOpen(false)
-            loadData()
         } catch (e) {
             console.error(e)
             alert('Failed to add event.')
@@ -593,8 +565,7 @@ export function EventHistory() {
     const handleDelete = async (id: number) => {
         if (!confirm('Delete this event?')) return
         try {
-            await TrackerAPI.deleteEvent(id)
-            loadData()
+            await deleteEvent(id)
         } catch (e) {
             console.error(e)
             alert('Failed to delete event.')
@@ -618,7 +589,7 @@ export function EventHistory() {
                 <TagIcon size={18} />
                 <TagSelect value={selectedTag} onChange={e => handleTagChange(e.target.value)}>
                     <option value="all">All Tags</option>
-                    {tags.map(t => (
+                    {allTags.map(t => (
                         <option key={t.tag} value={t.tag}>
                             {t.tag}
                         </option>
@@ -630,7 +601,7 @@ export function EventHistory() {
             <AddBar>
                 <AddTagSelect value={addTag} onChange={e => setAddTag(e.target.value)}>
                     <option value="">-- Tag --</option>
-                    {tags.map(t => (
+                    {allTags.map(t => (
                         <option key={t.tag} value={t.tag}>
                             {t.tag}
                         </option>
@@ -658,7 +629,7 @@ export function EventHistory() {
                     <label>Tag</label>
                     <select value={addTag} onChange={e => setAddTag(e.target.value)}>
                         <option value="">-- Select Tag --</option>
-                        {tags.map(t => (
+                        {allTags.map(t => (
                             <option key={t.tag} value={t.tag}>
                                 {t.tag}
                             </option>

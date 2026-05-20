@@ -3,7 +3,7 @@ import type { TodoItem } from '../../shared/api/schema'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useDroppable } from '@dnd-kit/core'
-import { GripVertical, Check, Plus, Clock, ArrowRight, ArrowUp, ArrowDown, Minus } from 'lucide-react'
+import { GripVertical, Check, Plus, ArrowRight, ArrowUp, ArrowDown, Minus } from 'lucide-react'
 import { CountdownBadge } from '../shared/CountdownBadge'
 import { KanbanAPI } from '../../shared/api'
 import { useState } from 'react'
@@ -249,17 +249,6 @@ const MetaRow = styled.div`
     margin-top: 4px;
 `
 
-const DueDateBadge = styled.div<{ isOverdue: boolean }>`
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    font-size: 0.7rem;
-    color: ${({ theme, isOverdue }) => (isOverdue ? theme.colors.danger : theme.colors.textMuted)};
-    background-color: ${({ isOverdue, theme }) => (isOverdue ? theme.colors.danger + '15' : 'transparent')};
-    padding: 2px 4px;
-    border-radius: 4px;
-`
-
 const PriorityBadge = styled.span<{ priority: string }>`
     display: inline-flex;
     align-items: center;
@@ -418,8 +407,9 @@ export function KanbanCard({
     onEditSubTask,
     allGroups = [],
     onMoveToGroup,
-    todosWithChildren = new Set()
+    todosWithChildren: _todosWithChildren = new Set()
 }: Props) {
+    void _todosWithChildren
     const hasChildren = subItems.length > 0
     const { attributes, listeners, setNodeRef: setSortableRef, transform, transition, isDragging } = useSortable({
         id: item.id.toString(),
@@ -446,9 +436,10 @@ export function KanbanCard({
     }
 
     const isDone = item.status === 'done'
-    const isOverdue = item.due_date ? new Date(item.due_date) < new Date() && !isDone : false
-
-    const formatDueDate = (dateStr: string) => {
+    // isOverdue & formatDueDate available for future use
+    const _isOverdue = item.due_date ? new Date(item.due_date) < new Date() && !isDone : false
+    void _isOverdue
+    const _formatDueDate = (dateStr: string) => {
         const d = new Date(dateStr)
         if (isNaN(d.getTime())) return dateStr
         return d.toLocaleString('zh-CN', {
@@ -459,6 +450,7 @@ export function KanbanCard({
             minute: '2-digit'
         })
     }
+    void _formatDueDate
 
     const handleToggle = async (e: React.MouseEvent) => {
         e.stopPropagation()

@@ -119,21 +119,6 @@ export function KanbanBoard() {
         return parentIds
     }, [groups])
 
-    // All sortable IDs: columns + top-level items + subtasks
-    const allSortableIds = useMemo(() => {
-        const ids: string[] = []
-        groups.forEach(g => {
-            ids.push(`column-${g.group.id}`)
-            g.items.forEach(item => {
-                if (item.parent_id === null) {
-                    ids.push(item.id.toString())
-                }
-                ids.push(`sub-${item.id}`)
-            })
-        })
-        return ids
-    }, [groups])
-
     const handleDragStart = (event: DragStartEvent) => {
         const { active } = event
         const type = active.data.current?.type
@@ -382,7 +367,7 @@ export function KanbanBoard() {
         if (!groupName.trim()) return
         try {
             const newGroup = await KanbanAPI.createGroup({ name: groupName, order_index: -1 })
-            setGroups(prev => [...prev, { group: newGroup, items: [] }])
+            setGroups(prev => [...prev, newGroup])
             setIsGroupModalOpen(false)
             setGroupName('')
         } catch (e) {

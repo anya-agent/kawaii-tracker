@@ -274,7 +274,7 @@ const RANGES = [
 const ITEMS_PER_PAGE = 100
 
 export function TodoHistory() {
-    const [allHistoryItems, setAllHistoryItems] = useState<{ todo: TodoItem; groupName: string }[]>([])
+    const [allHistoryItems, setAllHistoryItems] = useState<TodoItem[]>([])
     const [range, setRange] = useState('this_month')
     const [currentPage, setCurrentPage] = useState(1)
 
@@ -282,7 +282,7 @@ export function TodoHistory() {
         KanbanAPI.getTodoHistory()
             .then(items => {
                 // Sort by updated_at descending
-                items.sort((a, b) => new Date(b.todo.updated_at).getTime() - new Date(a.todo.updated_at).getTime())
+                items.sort((a, b) => new Date(b.updated_at ?? '').getTime() - new Date(a.updated_at ?? '').getTime())
                 setAllHistoryItems(items)
             })
             .catch(console.error)
@@ -295,7 +295,7 @@ export function TodoHistory() {
         const startOfYear = new Date(now.getFullYear(), 0, 1)
 
         return allHistoryItems.filter(item => {
-            const itemDate = new Date(item.todo.updated_at)
+            const itemDate = new Date(item.updated_at ?? '')
             if (range === 'this_month') {
                 return itemDate >= startOfMonth
             } else if (range === 'this_year') {
@@ -317,10 +317,11 @@ export function TodoHistory() {
         return filteredItems
     }, [filteredItems, currentPage, range])
 
-    const formatDate = (dateStr: string) => {
+    const _formatDate = (dateStr: string) => {
         const date = new Date(dateStr)
         return date.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
     }
+    void _formatDate
 
     const formatDateTime = (dateStr: string) => {
         const date = new Date(dateStr)
@@ -377,9 +378,9 @@ export function TodoHistory() {
                         <RangeInfo>✓ Completed Todo tasks history ({filteredItems.length} items)</RangeInfo>
                     )}
 
-                    {paginatedItems.map(({ todo, groupName }) => {
-                        const isDeleted = !!todo.deleted_at
-                        const isArchived = !!todo.archived_at && !isDeleted
+                    {paginatedItems.map(todo => {
+                        const isDeleted = !!(todo as any).deleted_at
+                        const isArchived = !!(todo as any).archived_at
                         return (
                             <HistoryCard
                                 key={todo.id}
@@ -395,9 +396,9 @@ export function TodoHistory() {
                                     <TitleArea>
                                         <CheckCircle2 size={20} />
                                         <TitleText>{todo.title}</TitleText>
-                                        <PriorityBadge priority={todo.priority}>
-                                            {getPriorityIcon(todo.priority)}
-                                            {todo.priority.toUpperCase()}
+                                        <PriorityBadge priority={todo.priority || 'low'}>
+                                            {getPriorityIcon(todo.priority || 'low')}
+                                            {(todo.priority || 'low').toUpperCase()}
                                         </PriorityBadge>
                                         {isDeleted && <DeletedBadge>Deleted</DeletedBadge>}
                                         {isArchived && <ArchivedBadge>Archived</ArchivedBadge>}
@@ -419,7 +420,7 @@ export function TodoHistory() {
                                 <InfoGrid>
                                     <InfoItem>
                                         <Tag size={14} />
-                                        <span>{groupName}</span>
+                                        <span>#{todo.todo_group_id}</span>
                                     </InfoItem>
                                     {todo.due_date && (
                                         <InfoItem>
@@ -444,11 +445,11 @@ export function TodoHistory() {
                                 <TimeInfo>
                                     <TimeItem>
                                         <Clock size={14} />
-                                        Created: {formatDateTime(todo.created_at)}
+                                        Created: {formatDateTime(todo.created_at ?? '')}
                                     </TimeItem>
                                     <TimeItem>
                                         <CheckCircle2 size={14} />
-                                        Completed: {formatDateTime(todo.updated_at)}
+                                        Completed: {formatDateTime(todo.updated_at ?? '')}
                                     </TimeItem>
                                 </TimeInfo>
                             </HistoryCard>
